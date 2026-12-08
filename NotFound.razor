@@ -1,0 +1,21 @@
+﻿@page "/not-found"
+@layout MainLayout
+@inject NavigationManager Navigation
+
+<PageTitle>Page not found</PageTitle>
+
+<article class="py-3">
+    <h1>Page not found</h1>
+    <p>The page you requested does not exist or may have moved.</p>
+    <button type="button" class="btn btn-primary" @onclick="GoHome">
+        Go to home
+    </button>
+    <a class="btn btn-outline-primary ms-2" href="/events">Browse events</a>
+</article>
+
+@code {
+    private void GoHome()
+    {
+        Navigation.NavigateTo("/");
+    }
+}

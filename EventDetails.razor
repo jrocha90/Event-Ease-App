@@ -1,0 +1,44 @@
+@page "/events/{Id:int}"
+@inject EventService EventService
+@inject NavigationManager Navigation
+
+@if(eventItem != null)
+{
+    <article class="container py-3">
+        <span class="badge bg-primary mb-2">@eventItem.Category</span>
+        <h1>@eventItem.Name</h1>
+        <p><strong>Date:</strong> @eventItem.Date.ToString("dddd, dd MMMM yyyy 'at' HH:mm")</p>
+        <p><strong>Location:</strong> @eventItem.Location</p>
+        <p><strong>Availability:</strong> @(eventItem.AvailableSeats == 0 ? "Sold out" : $"{eventItem.AvailableSeats} seats available")</p>
+        <p>@eventItem.Description</p>
+        <button class="btn btn-success" @onclick="GoToRegistration"
+                disabled="@(eventItem.AvailableSeats == 0)">
+            @(eventItem.AvailableSeats == 0 ? "Sold out" : "Register")
+        </button>
+    </article>
+}
+else
+{
+    <div class="alert alert-warning" role="alert">
+        <h1 class="h4">Event not found</h1>
+        <p>The event may have been removed or the link is invalid.</p>
+        <a class="btn btn-primary" href="/events">Browse events</a>
+    </div>
+}
+
+@code{
+    [Parameter]
+    public int Id {get; set;}
+
+    private Event? eventItem;
+
+    protected override void OnParametersSet()
+    {
+        eventItem = EventService.GetEventById(Id);
+    }
+
+    private void GoToRegistration()
+    {
+        Navigation.NavigateTo($"/register/{Id}");
+    }
+}

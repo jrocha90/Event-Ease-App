@@ -1,0 +1,69 @@
+@page "/attendance"
+@inject AttendanceService AttendanceService
+@implements IDisposable
+
+<h3>Attendance Dashboard</h3>
+
+<table class="table align-middle">
+    <thead>
+        <tr>
+            <th>Event Id</th>
+            <th>User Id</th>
+            <th>Registration Date</th>
+            <th>Attended</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        @foreach(var record in AttendanceService.Records)
+        {
+            <tr>
+                <td>@record.EventId</td>
+                <td>@record.UserId</td>
+                <td>@record.RegistrationDate</td>
+
+                <td>
+                    @if(record.Attended)
+                    {
+                        <span class="badge bg-success">Present</span>    
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning">Pending</span>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+
+</table>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card p-3">
+            Total Registrations: @AttendanceService.GetTotalRegistrations()
+        </div>
+
+        @code {
+            protected override void OnInitialized()
+            {
+                AttendanceService.OnChange += HandleAttendanceChanged;
+            }
+
+            private void HandleAttendanceChanged()
+            {
+                _ = InvokeAsync(StateHasChanged);
+            }
+
+            public void Dispose()
+            {
+                AttendanceService.OnChange -= HandleAttendanceChanged;
+            }
+        }
+    </div>
+    <div class="col-md-6">
+        <div class="card p-3">
+            Attendance Rate: @AttendanceService.AttendanceRate().ToString("F1") %
+        </div>
+    </div>
+</div>

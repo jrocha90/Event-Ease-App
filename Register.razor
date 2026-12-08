@@ -1,0 +1,134 @@
+@page "/register"
+@page "/register/{EventId:int}"
+@inject EventService EventService
+@inject UserSessionService Session
+@inject AttendanceService AttendanceService
+@using System.ComponentModel.DataAnnotations
+
+<h1 class="h3">Event Registration</h1>
+
+@if (eventItem is null)
+{
+    <div class="alert alert-warning" role="alert">
+        Please select a valid event before registering.
+        <a href="/events">Browse events</a>
+    </div>
+}
+else
+{
+    <p><strong>@eventItem.Name</strong> - @eventItem.Date.ToString("dd MMM yyyy, HH:mm")</p>
+
+    <EditForm Model="registration" OnValidSubmit="SubmitRegistration">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <div class="mb-3">
+            <label class="form-label" for="registration-name">Name</label>
+            <InputText id="registration-name" class="form-control" @bind-Value="registration.Name" />
+            <ValidationMessage For="@(() => registration.Name)" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="registration-email">Email</label>
+            <InputText id="registration-email" class="form-control" @bind-Value="registration.Email" />
+            <ValidationMessage For="@(() => registration.Email)" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="registration-tickets">Number of Tickets</label>
+            <InputNumber id="registration-tickets" class="form-control" @bind-Value="registration.Tickets" />
+            <ValidationMessage For="@(() => registration.Tickets)" />
+        </div>
+        <button type="submit" class="btn btn-primary"
+                disabled="@(eventItem.AvailableSeats == 0 || registrationSucceeded)">
+            Register
+        </button>
+    </EditForm>
+
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert @(registrationSucceeded ? "alert-success" : "alert-warning") mt-3" role="status">
+            @successMessage
+        </div>
+    }
+}
+
+@code {
+    [Parameter]
+    public int EventId { get; set; }
+
+    private Event? eventItem;
+    private string successMessage = string.Empty;
+    private bool registrationSucceeded;
+    private Registration registration = new();
+
+    protected override void OnParametersSet()
+    {
+        eventItem = EventId > 0 ? EventService.GetEventById(EventId) : null;
+        successMessage = string.Empty;
+        registrationSucceeded = false;
+
+        if (Session.CurrentUser is not null)
+        {
+            registration.Name = Session.CurrentUser.Name;
+            registration.Email = Session.CurrentUser.Email;
+        }
+
+        registration.Tickets = 1;
+
+        if (eventItem is not null
+            && Session.CurrentUser is not null
+            && AttendanceService.IsRegistered(eventItem.Id, Session.CurrentUser.Id))
+        {
+            registrationSucceeded = true;
+            successMessage = "You are already registered for this event.";
+        }
+    }
+
+    private void SubmitRegistration()
+    {
+        if (eventItem is null)
+        {
+            successMessage = "Please select a valid event.";
+            registrationSucceeded = false;
+            return;
+        }
+
+        if (Session.CurrentUser is not null
+            && AttendanceService.IsRegistered(eventItem.Id, Session.CurrentUser.Id))
+        {
+            successMessage = "You are already registered for this event.";
+            registrationSucceeded = true;
+            return;
+        }
+
+        if (EventService.ReserveSeats(eventItem.Id, registration.Tickets))
+        {
+            if (Session.CurrentUser is null)
+            {
+                Session.RegisterUser(registration.Name, registration.Email);
+            }
+
+            AttendanceService.RegisterAttendance(eventItem.Id, Session.CurrentUser!.Id);
+            successMessage = $"Registration confirmed for {registration.Tickets} ticket(s).";
+            registrationSucceeded = true;
+            eventItem = EventService.GetEventById(eventItem.Id);
+        }
+        else
+        {
+            successMessage = "There are not enough seats available.";
+            registrationSucceeded = false;
+        }
+    }
+
+    public class Registration
+    {
+        [Required(ErrorMessage = "Name is required.")]
+        [StringLength(100, MinimumLength = 2, ErrorMessage = "Enter a name between 2 and 100 characters.")]
+        public string Name { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Email is required.")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        public string Email { get; set; } = string.Empty;
+
+        [Range(1, 10, ErrorMessage = "Choose between 1 and 10 tickets.")]
+        public int Tickets { get; set; } = 1;
+    }
+}

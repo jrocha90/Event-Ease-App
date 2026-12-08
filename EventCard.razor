@@ -1,0 +1,102 @@
+@inject UserSessionService Session
+@inject AttendanceService AttendanceService
+@inject EventService EventService
+
+<div class="card event-card shadow-sm h-100">
+    <img src="@ImageUrl" class="card-img-top event-image" alt="@Event.Name" />
+    <div class="card-body d-flex flex-column">
+        <div class="mb-2 d-flex align-items-center justify-content-between">
+            <span class="badge bg-primary">@Event.Category</span>
+            <div class="form-check mb-0">
+                <input id="favourite-@Event.Id" type="checkbox" class="form-check-input"
+                       checked="@Event.IsFavourite" @onchange="ChangeFavourite" />
+                <label class="form-check-label" for="favourite-@Event.Id">Favourite</label>
+            </div>
+        </div>
+        <h5 class="card-title">@Event.Name</h5>
+        <div class="event-info mb-3">
+            <p class="mb-1">@Event.Date.ToString("dd MMM yyyy")</p>
+            <p class="mb-1">@Event.Date.ToString("HH:mm")</p>
+            <p class="mb-1">@Event.Location</p>
+            <p class="mb-0">@AvailableSeatsText</p>
+            <p class="mb-0">@AttendanceService.GetAttendanceCount(Event.Id) registration(s)</p>
+            @if (Session.IsLoggedIn)
+            {
+                <button class="btn btn-primary" disabled="@IsRegistered" @onclick="RegisterForEvent">
+                    @(IsRegistered
+                        ? "Registered"
+                        : "Register")
+                </button>
+            }
+            else
+            {
+                <div class="alert alert-warning">
+                    Login Required
+                </div>
+            }
+        </div>
+        <p class="card-text flex-grow-1 event-description">@Event.Description</p>
+        <div class="d-flex gap-2 mt-auto">
+            <button class="btn btn-outline-primary flex-fill" @onclick="ViewDetails">
+                Details
+            </button>
+            <button class="btn btn-success flex-fill" @onclick="_Register"
+                    disabled="@(Event.AvailableSeats == 0)">
+                @(Event.AvailableSeats == 0 ? "Sold out" : "Register")
+            </button>
+        </div>
+    </div>
+</div>
+
+@code{
+    [Parameter]
+    public Event Event {get; set;} = default!;
+
+    [Parameter]
+    public EventCallback<bool> IsFavouriteChanged {get; set;}
+
+    [Inject]
+    private NavigationManager Navigation {get; set;} = default!;
+
+    private bool IsRegistered =>
+        Session.CurrentUser is not null
+        && AttendanceService.IsRegistered(Event.Id, Session.CurrentUser.Id);
+
+    private void ViewDetails()
+    {
+        Navigation.NavigateTo(uri: $"/events/{Event.Id}");
+    }
+
+    private void _Register()
+    {
+        Navigation.NavigateTo(uri: $"/register/{Event.Id}");
+    }
+
+    private void RegisterForEvent()
+    {
+        if (Session.CurrentUser is null
+            || IsRegistered
+            || !EventService.ReserveSeats(Event.Id, 1))
+        {
+            return;
+        }
+
+        AttendanceService.RegisterAttendance(Event.Id, Session.CurrentUser.Id);
+        Event = EventService.GetEventById(Event.Id) ?? Event;
+    }
+
+    private async Task ChangeFavourite(ChangeEventArgs args)
+    {
+        var isFavourite = args.Value is bool value && value;
+        Event.IsFavourite = isFavourite;
+        await IsFavouriteChanged.InvokeAsync(isFavourite);
+    }
+
+    private string ImageUrl => string.IsNullOrWhiteSpace(Event.ImageUrl)
+        ? "https://placehold.co/800x450/e9ecef/495057?text=EventEase"
+        : Event.ImageUrl;
+
+    private string AvailableSeatsText => Event.AvailableSeats == 0
+        ? "Sold out"
+        : $"{Event.AvailableSeats} seats available";
+}

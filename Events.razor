@@ -1,0 +1,88 @@
+@page "/events"
+@inject EventService EventService
+
+@{
+    var visibleEvents = GetFilteredEvents();
+}
+
+<div class="container">
+    <h2 class="mb-4">Upcoming Events</h2>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <label class="form-label" for="event-search">Search</label>
+            <input id="event-search" class="form-control" placeholder="Search events or locations"
+                   @bind="searchText" @bind:event="oninput" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="category-filter">Category</label>
+            <select id="category-filter" class="form-select" @bind="selectedCategory">
+                <option value="">All categories</option>
+                @foreach (var category in categories)
+                {
+                    <option value="@category">@category</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="event-sort">Sort</label>
+            <select id="event-sort" class="form-select" @bind="sortOption">
+                <option value="date">Date: soonest</option>
+                <option value="name">Name: A-Z</option>
+            </select>
+        </div>
+    </div>
+
+    @if (visibleEvents.Count == 0)
+    {
+        <div class="alert alert-info" role="status">No events match your filters.</div>
+    }
+
+    <div class="row">
+        @foreach(var evt in visibleEvents)
+        {
+            <div class="col-md-6 col-lg-4 mb-4">
+                <EventCard Event="evt" IsFavouriteChanged="value => ChangeFavourite(evt.Id, value)" />
+            </div>
+        }
+    </div>
+</div>
+
+@code{
+    private List<Event> events = [];
+    private List<string> categories = [];
+    private string searchText = string.Empty;
+    private string selectedCategory = string.Empty;
+    private string sortOption = "date";
+
+    private List<Event> GetFilteredEvents()
+    {
+        IEnumerable<Event> result = events
+            .Where(evt => evt.Date >= DateTime.Now)
+            .Where(evt => string.IsNullOrWhiteSpace(selectedCategory)
+                || evt.Category == selectedCategory)
+            .Where(evt => string.IsNullOrWhiteSpace(searchText)
+                || evt.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+                || evt.Location.Contains(searchText, StringComparison.OrdinalIgnoreCase));
+
+        return (sortOption == "name"
+            ? result.OrderBy(evt => evt.Name)
+            : result.OrderBy(evt => evt.Date))
+            .ToList();
+    }
+
+    protected override void OnInitialized()
+    {
+        events = EventService.GetEvents();
+        categories = events
+            .Select(evt => evt.Category)
+            .Distinct()
+            .OrderBy(category => category)
+            .ToList();
+    }
+
+    private void ChangeFavourite(int eventId, bool isFavourite)
+    {
+        EventService.SetFavourite(eventId, isFavourite);
+    }
+}
